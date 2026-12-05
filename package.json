@@ -1,0 +1,27 @@
+{
+  "name": "humanish-mcp",
+  "version": "1.0.0",
+  "description": "Humanish™ MCP server & CLI — run AI buyer swarm UX/CRO audits, heatmaps, and session replays from Cursor, Claude Code, Antigravity, and CI/CD.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "humanish-mcp": "./bin/humanish-mcp.mjs",
+    "humanish": "./bin/humanish.mjs"
+  },
+  "files": [
+    "bin/",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "mcp",
+    "ux-audit",
+    "qa",
+    "playwright",
+    "cro",
+    "humanish",
+    "ai-testing"
+  ]
+}
