@@ -1,6 +1,6 @@
 {
   "name": "humanish-mcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Humanish™ MCP server & CLI — run AI buyer swarm UX/CRO audits, heatmaps, and session replays from Cursor, Claude Code, Antigravity, and CI/CD.",
   "type": "module",
   "license": "MIT",

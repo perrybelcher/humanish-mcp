@@ -59,7 +59,10 @@ const TOOLS = [
       type: "object",
       properties: {
         url: { type: "string", description: "Target app or website URL (https://...)" },
-        ad_hook: { type: "string", description: "Optional ad headline or user goal to test congruence" },
+        user_goal: { type: "string", description: "Optional explicit buyer goal (e.g. 'Complete signup & checkout')" },
+        custom_persona: { type: "string", description: "Optional custom buyer persona (e.g. 'Skeptical CFO on iPhone')" },
+        ad_hook: { type: "string", description: "Optional ad headline or search hook to test congruence" },
+        baseline_run_id: { type: "string", description: "Optional prior run_id to compare score & ticket delta against" },
         auth_profile_id: { type: "string", description: "Optional saved workspace encrypted auth profile ID" },
         include_benchmark: { type: "boolean", description: "Run Top-10 SERP visual benchmark (default false)" },
         max_steps: { type: "integer", description: "Steps per persona (2-8, default 5)" },
@@ -89,6 +92,18 @@ const TOOLS = [
     },
   },
   {
+    name: "humanish_compare_runs",
+    description: "Compare a new Humanish audit run against a baseline run to prove score delta, resolved tickets, and zero regressions.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        run_id: { type: "string", description: "Current (After) run_id" },
+        baseline_run_id: { type: "string", description: "Baseline (Before) run_id" },
+      },
+      required: ["run_id", "baseline_run_id"],
+    },
+  },
+  {
     name: "humanish_list_auth_profiles",
     description: "List saved encrypted SaaS login profiles available for authenticated app audits.",
     inputSchema: { type: "object", properties: {} },
@@ -103,6 +118,9 @@ async function handleToolCall(name, args = {}) {
         target_url: args.url,
         mode: "report_only",
         ad_hook: args.ad_hook || "",
+        user_goal: args.user_goal || "",
+        custom_persona: args.custom_persona || "",
+        baseline_run_id: args.baseline_run_id || "",
         auth_profile_id: args.auth_profile_id || null,
         include_benchmark: Boolean(args.include_benchmark),
         include_icp: true,
@@ -112,16 +130,32 @@ async function handleToolCall(name, args = {}) {
     });
     const report = await waitForRun(launched.job_id);
     const sc = report.scorecard || {};
+    let diff = null;
+    if (args.baseline_run_id) {
+      try {
+        diff = await apiJson(
+          `/api/runs/${encodeURIComponent(report.run_id)}/compare/${encodeURIComponent(args.baseline_run_id)}`
+        );
+      } catch {
+        diff = null;
+      }
+    }
+    const shareUrl = report.share_token
+      ? `${API_URL}/runs/${report.run_id}?share=${encodeURIComponent(report.share_token)}`
+      : `${API_URL}/runs/${report.run_id}`;
     return {
       run_id: report.run_id,
       report_url: `${API_URL}/runs/${report.run_id}`,
+      share_url: shareUrl,
       composite_score: sc.composite_score,
       ship_ready: sc.ship_ready,
       duration_seconds: report.duration_seconds,
       authenticated_flow: report.authenticated_flow,
+      waf_warning: report.waf_warning || null,
       axes: sc.axes,
       p0_count: sc.p0_count,
       p1_count: sc.p1_count,
+      diff,
       heatmaps: report.heatmaps || {},
       fix_packets: (report.fix_packets || []).map((fp) => ({
         ticket_id: fp.ticket_id,
@@ -129,10 +163,21 @@ async function handleToolCall(name, args = {}) {
         axis: fp.axis,
         viewport: fp.viewport,
         title: fp.title,
+        effort_minutes: fp.effort_minutes ?? 5,
+        quick_win: Boolean(fp.quick_win),
         selector: fp.evidence?.failing_selector || "",
         prescription: fp.surgical_prescription,
+        before_snippet: fp.before_snippet || "",
+        after_snippet: fp.after_snippet || "",
+        code_language: fp.code_language || "",
+        code_patch: fp.code_patch || "",
       })),
     };
+  }
+  if (name === "humanish_compare_runs") {
+    return await apiJson(
+      `/api/runs/${encodeURIComponent(args.run_id)}/compare/${encodeURIComponent(args.baseline_run_id)}`
+    );
   }
   if (name === "humanish_get_report") {
     return await apiJson(`/api/runs/${encodeURIComponent(args.run_id)}`);
@@ -169,7 +214,7 @@ rl.on("line", async (line) => {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "humanish-mcp", version: "1.0.0" },
+          serverInfo: { name: "humanish-mcp", version: "1.1.0" },
         },
       });
     } else if (method === "notifications/initialized") {
